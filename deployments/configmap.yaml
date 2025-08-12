@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: harbor-runtime-scanner-config
+  namespace: harbor-runtime-scanner
+  labels:
+    app: harbor-runtime-scanner
+    component: scanner
+data:
+  config.yaml: |
+    api:
+      host: "0.0.0.0"
+      port: 8080
+      read_timeout: "15s"
+      write_timeout: "15s"
+      max_request_size: 10485760
+      cors:
+        enabled: true
+        allowed_origins: ["*"]
+        allowed_methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+        allowed_headers: ["*"]
+      authentication:
+        enabled: false
+        type: "none"
+    
+    database:
+      type: "postgresql"
+      host: "postgresql"
+      port: 5432
+      username: "harbor_scanner"
+      password: "harbor_scanner_password"
+      database: "harbor_scanner"
+      ssl_mode: "disable"
+      max_connections: 10
+      connection_timeout: "30s"
+    
+    kubescape:
+      enabled: true
+      api_endpoint: "http://kubescape-service:8080"
+      token: ""
+      cluster_id: "harbor-cluster"
+      scan_timeout: "300s"
+      max_concurrent_scans: 5
+      node_agent:
+        enabled: true
+        image: "kubescape/kubescape"
+        tag: "latest"
+        pull_policy: "IfNotPresent"
+        resources:
+          cpu_request: "100m"
+          cpu_limit: "500m"
+          memory_request: "128Mi"
+          memory_limit: "512Mi"
+    
+    scanner:
+      enabled: true
+      scan_timeout: "300s"
+      max_concurrent_scans: 10
+      profile_retention_days: 90
+      anomaly_threshold: 0.8
+      spdx_version: "2.3"
+    
+    logging:
+      level: "info"
+      format: "json"
+      output: "stdout"
+      max_size: 100
+      max_backups: 3
+      max_age: 28
+    
+    monitoring:
+      enabled: true
+      metrics_port: 9090
+      health_port: 8081
+      prometheus: true 

@@ -1,0 +1,562 @@
+openapi: 3.0.3
+info:
+  title: Harbor Runtime Behavior Profile Scanner API
+  description: Extended Harbor Pluggable Scanner API for Runtime Behavior Profiling
+  version: 1.0.0
+  contact:
+    name: Harbor Runtime Scanner Team
+    email: runtime-scanner@harbor.dev
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+  - url: https://harbor.example.com/api/v1/scanners/runtime
+    description: Production Harbor instance
+
+paths:
+  /health:
+    get:
+      summary: Health check endpoint
+      description: Returns the health status of the scanner adapter
+      responses:
+        '200':
+          description: Scanner is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: Scanner is unhealthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /scan:
+    post:
+      summary: Scan artifact for runtime behavior analysis
+      description: Initiates a runtime behavior scan of the specified artifact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScanRequest'
+      responses:
+        '200':
+          description: Scan completed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanResponse'
+        '400':
+          description: Invalid scan request
+        '500':
+          description: Internal scanner error
+
+  /metadata:
+    get:
+      summary: Get scanner metadata
+      description: Returns metadata about the runtime behavior scanner
+      responses:
+        '200':
+          description: Scanner metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScannerMetadata'
+
+  /profiles:
+    get:
+      summary: List runtime behavior profiles
+      description: Returns a list of available runtime behavior profiles
+      parameters:
+        - name: namespace
+          in: query
+          description: Kubernetes namespace filter
+          schema:
+            type: string
+        - name: workload
+          in: query
+          description: Workload name filter
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Maximum number of profiles to return
+          schema:
+            type: integer
+            default: 100
+      responses:
+        '200':
+          description: List of runtime behavior profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RuntimeProfile'
+
+  /profiles/{profileId}:
+    get:
+      summary: Get runtime behavior profile
+      description: Returns a specific runtime behavior profile
+      parameters:
+        - name: profileId
+          in: path
+          required: true
+          description: Unique identifier of the profile
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Runtime behavior profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuntimeProfile'
+        '404':
+          description: Profile not found
+
+  /profiles/{profileId}/anomalies:
+    get:
+      summary: Get profile anomalies
+      description: Returns detected anomalies for a specific profile
+      parameters:
+        - name: profileId
+          in: path
+          required: true
+          description: Unique identifier of the profile
+          schema:
+            type: string
+        - name: severity
+          in: query
+          description: Filter by anomaly severity
+          schema:
+            type: string
+            enum: [low, medium, high, critical]
+      responses:
+        '200':
+          description: List of anomalies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Anomaly'
+
+  /workloads/{namespace}/{name}/profile:
+    post:
+      summary: Create runtime behavior profile
+      description: Creates a new runtime behavior profile for a specific workload
+      parameters:
+        - name: namespace
+          in: path
+          required: true
+          description: Kubernetes namespace
+          schema:
+            type: string
+        - name: name
+          in: path
+          required: true
+          description: Workload name
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileCreationRequest'
+      responses:
+        '201':
+          description: Profile created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuntimeProfile'
+        '400':
+          description: Invalid profile creation request
+        '409':
+          description: Profile already exists
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [healthy, unhealthy]
+          description: Health status of the scanner
+        timestamp:
+          type: string
+          format: date-time
+          description: Timestamp of the health check
+        details:
+          type: object
+          description: Additional health details
+
+    ScanRequest:
+      type: object
+      required:
+        - artifact
+        - registry
+      properties:
+        artifact:
+          $ref: '#/components/schemas/Artifact'
+        registry:
+          $ref: '#/components/schemas/Registry'
+        options:
+          $ref: '#/components/schemas/ScanOptions'
+
+    ScanResponse:
+      type: object
+      required:
+        - id
+        - status
+        - artifact
+      properties:
+        id:
+          type: string
+          description: Unique scan identifier
+        status:
+          type: string
+          enum: [pending, running, completed, failed]
+          description: Current scan status
+        artifact:
+          $ref: '#/components/schemas/Artifact'
+        results:
+          $ref: '#/components/schemas/ScanResults'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ScannerMetadata:
+      type: object
+      required:
+        - name
+        - version
+        - capabilities
+      properties:
+        name:
+          type: string
+          description: Scanner name
+        version:
+          type: string
+          description: Scanner version
+        description:
+          type: string
+          description: Scanner description
+        capabilities:
+          type: array
+          items:
+            type: string
+          description: List of scanner capabilities
+        vendor:
+          type: string
+          description: Scanner vendor
+        homepage:
+          type: string
+          description: Scanner homepage URL
+
+    RuntimeProfile:
+      type: object
+      required:
+        - id
+        - namespace
+        - workload_name
+        - profile_data
+        - created_at
+      properties:
+        id:
+          type: string
+          description: Unique profile identifier
+        namespace:
+          type: string
+          description: Kubernetes namespace
+        workload_name:
+          type: string
+          description: Workload name
+        workload_type:
+          type: string
+          enum: [deployment, statefulset, daemonset, job, cronjob]
+          description: Type of Kubernetes workload
+        profile_data:
+          $ref: '#/components/schemas/ProfileData'
+        status:
+          type: string
+          enum: [active, inactive, deprecated]
+          description: Profile status
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        metadata:
+          type: object
+          description: Additional profile metadata
+
+    ProfileData:
+      type: object
+      required:
+        - spdx_version
+        - document_name
+        - packages
+      properties:
+        spdx_version:
+          type: string
+          description: SPDX document version
+        document_name:
+          type: string
+          description: SPDX document name
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/SPDXPackage'
+        relationships:
+          type: array
+          items:
+            $ref: '#/components/schemas/SPDXRelationship'
+
+    SPDXPackage:
+      type: object
+      required:
+        - spdx_id
+        - name
+        - version_info
+      properties:
+        spdx_id:
+          type: string
+          description: SPDX package identifier
+        name:
+          type: string
+          description: Package name
+        version_info:
+          type: string
+          description: Package version
+        description:
+          type: string
+          description: Package description
+        external_refs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExternalRef'
+
+    SPDXRelationship:
+      type: object
+      required:
+        - spdx_element_id
+        - relationship_type
+        - related_spdx_element
+      properties:
+        spdx_element_id:
+          type: string
+          description: Source SPDX element
+        relationship_type:
+          type: string
+          description: Type of relationship
+        related_spdx_element:
+          type: string
+          description: Target SPDX element
+
+    ExternalRef:
+      type: object
+      required:
+        - reference_type
+        - reference_locator
+      properties:
+        reference_type:
+          type: string
+          description: Type of external reference
+        reference_locator:
+          type: string
+          description: External reference locator
+        comment:
+          type: string
+          description: Additional comment
+
+    Anomaly:
+      type: object
+      required:
+        - id
+        - profile_id
+        - severity
+        - description
+        - detected_at
+      properties:
+        id:
+          type: string
+          description: Unique anomaly identifier
+        profile_id:
+          type: string
+          description: Associated profile identifier
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+          description: Anomaly severity level
+        description:
+          type: string
+          description: Description of the anomaly
+        details:
+          type: object
+          description: Detailed anomaly information
+        detected_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type: string
+          format: date-time
+
+    ProfileCreationRequest:
+      type: object
+      required:
+        - workload_type
+        - profile_data
+      properties:
+        workload_type:
+          type: string
+          enum: [deployment, statefulset, daemonset, job, cronjob]
+          description: Type of Kubernetes workload
+        profile_data:
+          $ref: '#/components/schemas/ProfileData'
+        metadata:
+          type: object
+          description: Additional profile metadata
+
+    Artifact:
+      type: object
+      required:
+        - repository
+        - digest
+        - tag
+      properties:
+        repository:
+          type: string
+          description: Repository name
+        digest:
+          type: string
+          description: Artifact digest
+        tag:
+          type: string
+          description: Artifact tag
+        mime_type:
+          type: string
+          description: MIME type of the artifact
+
+    Registry:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          description: Registry URL
+        username:
+          type: string
+          description: Registry username
+        password:
+          type: string
+          description: Registry password
+
+    ScanOptions:
+      type: object
+      properties:
+        timeout:
+          type: integer
+          description: Scan timeout in seconds
+        depth:
+          type: integer
+          description: Scan depth level
+        include_dependencies:
+          type: boolean
+          description: Whether to include dependencies in scan
+
+    ScanResults:
+      type: object
+      properties:
+        vulnerabilities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Vulnerability'
+        runtime_behavior:
+          $ref: '#/components/schemas/RuntimeBehavior'
+        compliance:
+          $ref: '#/components/schemas/Compliance'
+
+    Vulnerability:
+      type: object
+      required:
+        - id
+        - severity
+        - description
+      properties:
+        id:
+          type: string
+          description: Vulnerability identifier
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+          description: Vulnerability severity
+        description:
+          type: string
+          description: Vulnerability description
+        cve_id:
+          type: string
+          description: CVE identifier if applicable
+
+    RuntimeBehavior:
+      type: object
+      properties:
+        process_creation:
+          type: array
+          items:
+            type: string
+          description: List of process creation patterns
+        network_connections:
+          type: array
+          items:
+            type: string
+          description: List of network connection patterns
+        file_access:
+          type: array
+          items:
+            type: string
+          description: List of file access patterns
+        system_calls:
+          type: array
+          items:
+            type: string
+          description: List of system call patterns
+
+    Compliance:
+      type: object
+      properties:
+        standards:
+          type: array
+          items:
+            type: string
+          description: Compliance standards checked
+        results:
+          type: object
+          description: Compliance check results
+        score:
+          type: number
+          description: Overall compliance score
+
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT 

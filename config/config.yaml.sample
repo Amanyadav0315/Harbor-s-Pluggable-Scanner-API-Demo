@@ -1,0 +1,76 @@
+# Harbor Runtime Behavior Profile Scanner Configuration
+# Copy this file to config.yaml and customize for your environment
+
+api:
+  host: "0.0.0.0"
+  port: 8080
+  read_timeout: "15s"
+  write_timeout: "15s"
+  max_request_size: 10485760  # 10MB
+  
+  cors:
+    enabled: true
+    allowed_origins: ["*"]
+    allowed_methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+    allowed_headers: ["*"]
+  
+  authentication:
+    enabled: false
+    type: "none"  # "jwt", "oauth2", "none"
+    jwt_secret: "your-jwt-secret-here"
+    oauth2_url: "https://your-oauth2-provider.com"
+    client_id: "your-client-id"
+    client_secret: "your-client-secret"
+
+database:
+  type: "postgresql"  # "postgresql", "mysql"
+  host: "localhost"
+  port: 5432
+  username: "harbor_scanner"
+  password: "harbor_scanner_password"
+  database: "harbor_scanner"
+  ssl_mode: "disable"  # "disable", "require", "verify-ca", "verify-full"
+  max_connections: 10
+  connection_timeout: "30s"
+
+kubescape:
+  enabled: true
+  api_endpoint: "http://localhost:8080"  # Kubescape API endpoint
+  token: "your-kubescape-token"
+  cluster_id: "your-cluster-id"
+  scan_timeout: "300s"
+  max_concurrent_scans: 5
+  
+  node_agent:
+    enabled: true
+    image: "kubescape/kubescape"
+    tag: "latest"
+    pull_policy: "IfNotPresent"
+    resources:
+      cpu_request: "100m"
+      cpu_limit: "500m"
+      memory_request: "128Mi"
+      memory_limit: "512Mi"
+
+scanner:
+  enabled: true
+  scan_timeout: "300s"
+  max_concurrent_scans: 10
+  profile_retention_days: 90
+  anomaly_threshold: 0.8  # Threshold for anomaly detection (0.0 - 1.0)
+  spdx_version: "2.3"     # SPDX document version
+
+logging:
+  level: "info"     # "debug", "info", "warn", "error"
+  format: "json"    # "json", "text"
+  output: "stdout"  # "stdout", "file"
+  file_path: "/var/log/harbor-scanner.log"
+  max_size: 100     # MB
+  max_backups: 3
+  max_age: 28       # days
+
+monitoring:
+  enabled: true
+  metrics_port: 9090
+  health_port: 8081
+  prometheus: true 

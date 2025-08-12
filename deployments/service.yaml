@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: harbor-runtime-scanner-service
+  namespace: harbor-runtime-scanner
+  labels:
+    app: harbor-runtime-scanner
+    component: scanner
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+    - name: health
+      port: 8081
+      targetPort: 8081
+      protocol: TCP
+  selector:
+    app: harbor-runtime-scanner
+    component: scanner
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgresql
+  namespace: harbor-runtime-scanner
+  labels:
+    app: postgresql
+    component: database
+spec:
+  type: ClusterIP
+  ports:
+    - name: postgresql
+      port: 5432
+      targetPort: 5432
+      protocol: TCP
+  selector:
+    app: postgresql
+    component: database 
